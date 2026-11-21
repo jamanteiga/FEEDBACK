@@ -1123,8 +1123,9 @@ $('#trash-empty').onclick = async () => {
 };
 
 // ---- errores no controlados: siempre en castellano ----
-addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) addMsg('error', 'Error inesperado: ' + esc(es(e.message))); });
-addEventListener('unhandledrejection', e => { const m = e.reason?.message || String(e.reason || ''); if (m) addMsg('error', 'Error inesperado: ' + esc(es(m))); });
+const errWhere = st => { const m = String(st || '').match(/(js\/[\w.-]+\.js):(\d+)/); return m ? ` [${m[1]}:${m[2]}]` : ''; };
+addEventListener('error', e => { if (e.message && !/ResizeObserver/.test(e.message)) { console.error(e.error || e.message); DB.addLog('error', '(error no controlado)', String(e.message) + ' · ' + String(e.error?.stack || e.filename + ':' + e.lineno).slice(0, 900)).catch(() => {}); addMsg('error', 'Error inesperado: ' + esc(es(e.message)) + esc(e.filename ? ` [${e.filename.split('/').slice(-2).join('/')}:${e.lineno}]` : errWhere(e.error?.stack))); } });
+addEventListener('unhandledrejection', e => { const m = e.reason?.message || String(e.reason || ''); if (m) { console.error(e.reason); DB.addLog('error', '(error no controlado)', String(m) + ' · ' + String(e.reason?.stack || '').slice(0, 900)).catch(() => {}); addMsg('error', 'Error inesperado: ' + esc(es(m)) + esc(errWhere(e.reason?.stack))); } });
 
 // ---- arranque ----
 (async () => {

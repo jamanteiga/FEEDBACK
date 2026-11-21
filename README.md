@@ -190,3 +190,6 @@ Doble clic: sincroniza con GitHub, descomprime el `feedback-web-v*.zip` más rec
 - **Tablas de PDF a Excel** (detalle de un PDF → «Extraer tablas de esta página / de todo el documento»): detecta tablas por la posición del texto (PDF.js) y genera una hoja por tabla. Solo PDF con texto; en escaneados no se reconstruyen columnas.
 - **Mapa de relaciones** (Equipos → «Mapa de relaciones»): documentos ↔ etiquetas de equipo ↔ requisitos, en SVG clicable. Vacío = visión general; escribe una etiqueta o un documento para centrarlo.
 - **Agenda de requisitos y cambios** (Inicio): requisitos vencidos, que vencen en 14 días o en conflicto, y cambios registrados desde la última visita.
+
+## v0.27
+- **Errores explícitos**: los fallos internos ya no se resumen en «Error interno de la aplicación.»; ahora indican el motivo técnico (p. ej. «Cannot read properties of undefined (reading 'x')») y el fichero y línea (`js/app.js:123`). Antes los errores se traducían dos veces y la segunda traducción borraba el detalle. Además se guardan con su traza en el registro (Datos y copias → Registro) y en la consola del navegador (F12).

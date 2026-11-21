@@ -20,6 +20,11 @@ const RULES = [
 const ENGLISH = /\b(the|failed|error|invalid|unexpected|cannot|could not|not found|unable|expected|undefined)\b/i;
 export function es(msg) {
   const s = String(msg ?? '');
-  for (const [re, t] of RULES) if (re.test(s)) return t + (/[a-z]/i.test(s) && !/[áéíóúñ¿]/i.test(s) && s.length < 160 ? ` (detalle técnico: ${s.replace(/<[^>]*>/g, '')})` : '');
+  if (s.includes('(detalle técnico:')) return s;   // ya traducido: no volver a traducir (se perdía el detalle)
+  const plain = s.replace(/<[^>]*>/g, '');
+  for (const [re, t] of RULES) if (re.test(s)) {
+    if (t.startsWith('Error interno')) return `${t} (detalle técnico: ${plain.slice(0, 300)})`;   // el error interno siempre dice cuál es
+    return t + (/[a-z]/i.test(s) && !/[áéíóúñ¿]/i.test(s) && s.length < 160 ? ` (detalle técnico: ${plain})` : '');
+  }
   return ENGLISH.test(s) && !/[áéíóúñ¿]/i.test(s) ? `Error: ${s} (mensaje técnico sin traducir)` : s;
 }
