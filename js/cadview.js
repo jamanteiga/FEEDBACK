@@ -1,3 +1,4 @@
+import { download } from './export.js';
 import { decorate, leaveFs } from './vwin.js';
 // Visor de planos CAD (DWG/DXF) en el navegador: dibuja la geometría 2D (líneas, polilíneas, arcos, círculos, elipses, textos y bloques)
 // y resalta los textos que coinciden con la búsqueda. Solo lectura; el original no se modifica. No sustituye a un programa CAD.
@@ -203,7 +204,7 @@ export async function openCadViewer({ blob, name, ext, terms = [] }) {
   wrap.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const a = b.dataset.v;
     if (a === 'close') close(); else if (a === 'fit' && scene) fit(); else if (a === 'in') zoom(1.4); else if (a === 'out') zoom(1 / 1.4);
     else if (a === 'next' && matches.length) go(cur + 1); else if (a === 'prev' && matches.length) go(cur - 1);
-    else if (a === 'dl') { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); } });
+    else if (a === 'dl') download(blob, name); });
   try {
     const u8 = new Uint8Array(await blob.arrayBuffer());
     if (ext === 'dgn' && u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('La vista de planos no está disponible para DGN V8 (se indexa su texto, pero el dibujo solo puede abrirse con MicroStation o similar).');

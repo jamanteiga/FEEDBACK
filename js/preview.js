@@ -1,3 +1,4 @@
+import { download } from './export.js';
 // Previsualización universal a pantalla completa: imágenes (con su texto OCR al lado) y documentos/correos/hojas/presentaciones (texto extraído por partes).
 // Los términos buscados se resaltan. El original no se modifica.
 import { decorate, leaveFs } from './vwin.js';
@@ -55,7 +56,7 @@ export async function openPreview({ blob, name, file, ext, kind, pages = [], pag
     const a = e.target.closest('[data-v]')?.dataset.v; if (!a) return;
     if (a === 'prev') go(-1); else if (a === 'next') go(1); else if (a === 'hn') goHit(1); else if (a === 'hp') goHit(-1);
     else if (a === 'in' || a === 'out') { zoom = Math.min(5, Math.max(.25, zoom + (a === 'in' ? .25 : -.25))); img.style.width = (zoom * 100) + '%'; }
-    else if (a === 'dl') { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = file || name; l.click(); }
+    else if (a === 'dl') download(blob, file || name);
   });
   decorate(wrap, close);
   if (isImg) { try { url = await imageUrl(blob, ext); img.src = url; await img.decode().catch(() => {}); locateOnImage(); } catch (e) { wrap.querySelector('.pvimg').textContent = 'No se pudo mostrar la imagen: ' + e.message; } }

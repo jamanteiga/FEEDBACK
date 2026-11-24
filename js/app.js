@@ -5,7 +5,7 @@ import { buildModel, renderHtml } from './report.js';
 import { toDocx, toPdf, toXlsx, download, reportName } from './export.js';
 import { Store } from './store.js';
 import { Extras, encryptBytes, decryptBytes } from './extras.js';
-import { packXlsx } from './export.js';
+import { packXlsx, askWhereToSave } from './export.js';
 import * as Eq from './equipos.js';
 import * as Dup from './duplicados.js';
 import * as Cj from './cajetin.js';
@@ -675,14 +675,13 @@ async function buildIndexData() {
   return { app: 'feedback-web', version: 3, exportedAt: new Date().toISOString(), docs: await DB.all('docs'), pages: await DB.all('pages'), marks: await DB.all('marks'), extras: Extras.d };
 }
 async function exportIndex() {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await buildIndexData())], { type: 'application/json' }));
-  a.download = `feedback-indice-${new Date().toISOString().slice(0, 10)}.json`; a.click(); await Extras.log('Índice exportado', '.json');
+  if (await download(new Blob([JSON.stringify(await buildIndexData())], { type: 'application/json' }), `feedback-indice-${new Date().toISOString().slice(0, 10)}.json`)) await Extras.log('Índice exportado', '.json');
 }
 async function exportEnc() {
   const pw = $('#enc-pass').value; if (pw.length < 6) return addMsg('error', 'Escribe una contraseña de al menos 6 caracteres para cifrar.');
   const bytes = await encryptBytes(pako.gzip(JSON.stringify(await buildIndexData())), pw);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  a.download = `feedback-indice-${new Date().toISOString().slice(0, 10)}.fbk`; a.click(); await Extras.log('Índice exportado', '.fbk cifrado');
+  if (!await download(new Blob([bytes], { type: 'application/octet-stream' }), `feedback-indice-${new Date().toISOString().slice(0, 10)}.fbk`)) return;
+  await Extras.log('Índice exportado', '.fbk cifrado');
   addMsg('ok', 'Índice cifrado guardado (.fbk). Sin la contraseña no se puede abrir: no hay forma de recuperarla.');
 }
 async function importIndex(file) {
@@ -735,8 +734,7 @@ async function exportProject() {
   files['index.json'] = fflate.strToU8(JSON.stringify(data));
   if (withOrig) for (const d of ds) if (d.source !== 'carpeta') { const b = await DB.get('blobs', d.id); if (b) { files['originales/' + d.id] = new Uint8Array(await b.arrayBuffer()); n++; } }
   const bytes = await encryptBytes(fflate.zipSync(files, { level: 1 }), pw);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-  a.download = `feedback-proyecto-${proj.replace(/[^\w-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.fbp`; a.click();
+  if (!await download(new Blob([bytes], { type: 'application/octet-stream' }), `feedback-proyecto-${proj.replace(/[^\w-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.fbp`)) return;
   await Extras.log('Proyecto exportado', proj, `.fbp cifrado · ${ds.length} documento(s)${withOrig ? `, ${n} original(es)` : ''}`);
   addMsg('ok', `Proyecto «${esc(proj)}» guardado (.fbp cifrado, ${ds.length} documentos${withOrig ? `, ${n} originales importados` : ''}). Los archivos de tus carpetas no se incluyen: se vuelven a enlazar con «Añadir carpeta…». Sin la contraseña no se puede abrir.`);
 }
@@ -1336,3 +1334,6 @@ function renderNews() {
   ${rl(venc, '⚠ Requisitos vencidos')}${rl(prox, 'Vencen en 14 días')}${rl(conf, 'En conflicto')}${!venc.length && !prox.length && !conf.length ? '<div class="m">Sin requisitos vencidos, próximos a vencer ni en conflicto.</div>' : ''}
   <div style="margin-top:6px"><b>Cambios registrados desde tu última visita (${au.length})</b> <span class="m">${Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => esc(k) + ' ×' + n).join(' · ') || (lv ? 'ninguno' : 'primera visita')}</span> · <a href="#" data-goto="requisitos">Ir a Requisitos</a></div>`;
 }
+
+// ---- «Preguntar dónde guardar» (Datos y copias) ----
+{ const cb = $('#saveas'); if (cb) { cb.checked = askWhereToSave(); cb.onchange = () => { try { localStorage.setItem('fb-saveas', cb.checked ? '1' : '0'); } catch { /* sin almacenamiento */ } }; } }

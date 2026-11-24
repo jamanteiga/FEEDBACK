@@ -2,7 +2,31 @@
 import { headLine } from './report.js';
 const clean = s => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '');
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-export function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+// Guardado de ficheros: por defecto abre «Guardar como…» para elegir carpeta y nombre (la última carpeta se recuerda).
+// Si el navegador no lo permite, o se desactiva en Datos y copias, se descarga como siempre.
+const MIME = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pdf: 'application/pdf', json: 'application/json', csv: 'text/csv', zip: 'application/zip', png: 'image/png', gif: 'image/gif', txt: 'text/plain', html: 'text/html' };
+export const askWhereToSave = () => { try { return localStorage.getItem('fb-saveas') !== '0'; } catch { return true; } };
+function plainDownload(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return name; }
+function note(cls, html, btn) {
+  const box = document.querySelector('#toasts') || document.body, d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html; box.appendChild(d);
+  if (btn) { const b = document.createElement('button'); b.textContent = btn.label; b.style.marginLeft = '8px'; b.onclick = async () => { d.remove(); await btn.fn(); }; d.appendChild(b); } else setTimeout(() => d.remove(), 7000);
+  return d;
+}
+async function pick(blob, name) {
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase(), h = await window.showSaveFilePicker({ suggestedName: name, id: 'feedback-export', types: ext ? [{ description: 'Archivo .' + ext, accept: { [MIME[ext] || 'application/octet-stream']: ['.' + ext] } }] : undefined });
+  const w = await h.createWritable(); await w.write(blob); await w.close(); note('ok', `Guardado: <b>${String(h.name).replace(/[<&]/g, '')}</b>`); return h.name;
+}
+export async function download(blob, name) {
+  if (!askWhereToSave() || !window.showSaveFilePicker || navigator.webdriver) return plainDownload(blob, name);
+  try { return await pick(blob, name); }
+  catch (e) {
+    if (e.name === 'AbortError') return null;   // el usuario canceló «Guardar como…»
+    if (e.name === 'SecurityError' || e.name === 'NotAllowedError') {   // el navegador exige un clic reciente: se ofrece un botón
+      note('info', `Fichero listo: <b>${String(name).replace(/[<&]/g, '')}</b>`, { label: 'Guardar como…', fn: async () => { try { await pick(blob, name); } catch (e2) { if (e2.name !== 'AbortError') plainDownload(blob, name); } } }); return null;
+    }
+    return plainDownload(blob, name);
+  }
+}
 export const reportName = ext => `informe-feedback-${stamp()}.${ext}`;
 
 // ---------------- DOCX ----------------

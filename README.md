@@ -193,3 +193,6 @@ Doble clic: sincroniza con GitHub, descomprime el `feedback-web-v*.zip` más rec
 
 ## v0.27
 - **Errores explícitos**: los fallos internos ya no se resumen en «Error interno de la aplicación.»; ahora indican el motivo técnico (p. ej. «Cannot read properties of undefined (reading 'x')») y el fichero y línea (`js/app.js:123`). Antes los errores se traducían dos veces y la segunda traducción borraba el detalle. Además se guardan con su traza en el registro (Datos y copias → Registro) y en la consola del navegador (F12).
+
+## v0.28
+- **«Guardar como…» en todas las exportaciones** (índice maestro, Excel, informes, índice .json/.fbk, proyecto .fbp, planos, vista previa…): se abre el cuadro del sistema para elegir carpeta y nombre; la última carpeta usada se recuerda. Si cancelas, no se guarda nada. Si el navegador exige un clic reciente (exportaciones largas), aparece un aviso con el botón «Guardar como…». Se puede desactivar en Datos y copias → casilla «Preguntar dónde guardar cada exportación» (entonces vuelve a Descargas). Requiere Chrome o Edge; en otros navegadores se descarga como siempre.
