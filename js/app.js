@@ -363,9 +363,10 @@ async function importDropped(entries) {
 }
 
 // ---- carpeta ----
+const SYS_DIRS = /^(\$.*|system volume information|windows|windows\.old|program files|program files \(x86\)|programdata|appdata|recovery|msocache|perflogs|found\.\d+|node_modules)$/i;
 async function* walk(dir, path = []) {
   for await (const [name, h] of dir.entries()) {
-    if (name.startsWith('.') || name === '$RECYCLE.BIN') continue;
+    if (name.startsWith('.') || /^(Thumbs\.db|desktop\.ini)$/i.test(name) || (h.kind === 'directory' && SYS_DIRS.test(name) && path.length < 2)) continue;
     if (h.kind === 'directory') yield* walk(h, [...path, name]);
     else if (ALL_EXT.includes(extOf(name))) yield { handle: h, path: [...path, name] };
   }
@@ -399,8 +400,11 @@ async function removeRoot(id) {
 async function pickFolder() {
   if (!window.showDirectoryPicker) return addMsg('error', 'Este navegador no permite elegir carpetas. Usa Edge o Chrome (o arrastra/pega/selecciona archivos).');
   try { const h = await window.showDirectoryPicker({ id: 'feedback-docs', mode: 'read' }); await addRoot(h); await scan(); }
-  catch (e) { if (e.name !== 'AbortError') addMsg('error', esc(e.message)); }
+  catch (e) { if (e.name !== 'AbortError') addMsg('error', pickerErr(e)); }
 }
+const pickerErr = e => /system files|SecurityError/i.test(e.name + ' ' + e.message)
+  ? 'Chrome/Edge no deja elegir esa ubicación (raíz de una unidad, carpeta del sistema o ruta de red). <b>Alternativas:</b> arrastra la unidad o las carpetas a la tarjeta «Analizar una unidad completa» (pestaña Documentos), elige una subcarpeta, o usa el indexado por lotes con el comando que ahí se genera.'
+  : esc(e.message);
 async function scan(quiet = false) {
   if (DB.readonly) return quiet ? undefined : addMsg('error', 'Modo solo lectura activo: no se puede escanear.');   // quiet: pasada automática, sin mensajes si no hay novedades ni peticiones de permiso
   if (!roots.size) return;
@@ -1337,3 +1341,34 @@ function renderNews() {
 
 // ---- «Preguntar dónde guardar» (Datos y copias) ----
 { const cb = $('#saveas'); if (cb) { cb.checked = askWhereToSave(); cb.onchange = () => { try { localStorage.setItem('fb-saveas', cb.checked ? '1' : '0'); } catch { /* sin almacenamiento */ } }; } }
+
+// ---- unidad completa: arrastrar unidad / varias carpetas y generador del comando por lotes ----
+{
+  const dz = $('#drv-drop');
+  ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop', async e => {
+    const items = [...(e.dataTransfer.items || [])].filter(i => i.kind === 'file');
+    const hs = items.map(i => i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : Promise.resolve(null)), ents = items.map(i => i.webkitGetAsEntry?.()).filter(Boolean);   // todo dentro del evento
+    try {
+      const handles = (await Promise.all(hs)).filter(h => h && h.kind === 'directory');
+      if (handles.length) {
+        for (const h of handles) await addRoot(h);
+        addMsg('ok', `Añadidas ${handles.length} carpeta(s) o unidad(es): ${handles.map(h => '<b>' + esc(h.name || 'unidad') + '</b>').join(', ')}. Se indexan ahora; puede tardar según el tamaño.`);
+        return void await scan();
+      }
+      if (ents.some(x => x.isDirectory)) { addMsg('duplicado', 'Este navegador no entrega acceso a carpetas arrastradas como carpetas seguidas; se importan una vez (sin vigilar cambios).'); return void await importDropped(ents); }
+      addMsg('error', 'Arrastra una unidad o carpetas, no archivos sueltos (para archivos usa la zona de «Importar»).');
+    } catch (err) { addMsg('error', pickerErr(err)); }
+  });
+  const cmd = () => {
+    const q = s => '"' + String(s).replace(/"/g, '') + '"', v = id => $('#' + id).value.trim(), opt = [];
+    if ($('#drv-sim').checked) opt.push('--simular'); if (v('drv-exc')) opt.push('--excluir=' + v('drv-exc').replace(/\s+/g, '')); if (v('drv-tipos')) opt.push('--tipos=' + v('drv-tipos').replace(/\s+/g, ''));
+    if (Number(v('drv-mb')) && Number(v('drv-mb')) !== 400) opt.push('--max-mb=' + Number(v('drv-mb')));
+    const src = v('drv-src') || 'D:\\'; let s = src.replace(/\\+$/, ''); if (/^[A-Za-z]:$/.test(s)) s += '\\.';
+    const key = v('drv-key') || 'CONTRASEÑA';
+    $('#drv-cmd').textContent = `cli\\indexar-lote.bat ${q(s)} ${q(v('drv-out') || 'indice.fbp')} ${key} ${opt.join(' ')}`.trim() + (/[&|<>^%"\s]/.test(key) ? '\n⚠ La contraseña no puede llevar espacios ni & | < > ^ % " en este comando: elige otra.' : '');
+  };
+  for (const id of ['drv-src', 'drv-out', 'drv-key', 'drv-sim', 'drv-exc', 'drv-tipos', 'drv-mb']) $('#' + id).addEventListener('input', cmd); cmd();
+  $('#drv-copy').onclick = async () => { try { await navigator.clipboard.writeText($('#drv-cmd').textContent); addMsg('ok', 'Comando copiado.'); } catch { addMsg('error', 'No se pudo copiar automáticamente: selecciona el texto del comando y cópialo a mano.'); } };
+}

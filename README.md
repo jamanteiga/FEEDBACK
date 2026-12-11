@@ -196,3 +196,9 @@ Doble clic: sincroniza con GitHub, descomprime el `feedback-web-v*.zip` más rec
 
 ## v0.28
 - **«Guardar como…» en todas las exportaciones** (índice maestro, Excel, informes, índice .json/.fbk, proyecto .fbp, planos, vista previa…): se abre el cuadro del sistema para elegir carpeta y nombre; la última carpeta usada se recuerda. Si cancelas, no se guarda nada. Si el navegador exige un clic reciente (exportaciones largas), aparece un aviso con el botón «Guardar como…». Se puede desactivar en Datos y copias → casilla «Preguntar dónde guardar cada exportación» (entonces vuelve a Descargas). Requiere Chrome o Edge; en otros navegadores se descarga como siempre.
+
+## v0.29 — Analizar una unidad completa
+- **Indexador por lotes** (`cli/indexar-lote.mjs` / `.bat`): acepta una **unidad** (`D:\`), varias carpetas o una sola; recorre todo el disco, salta `$RECYCLE.BIN`, `System Volume Information`, `Windows`, `Program Files`, `ProgramData`, `AppData`… y ficheros de más de 400 MB (`--max-mb`). Trabaja **por lotes** (150 ficheros o ~1,5 GB), muestra avance y tiempo restante y es **reanudable**: Ctrl+C y repetir el mismo comando continúa donde lo dejó (`--reiniciar` empieza de cero). `--simular` solo cuenta ficheros y tamaño por tipo; `--excluir=a,b`, `--tipos=pdf,docx`, `--originales`.
+- `indexar-lote.bat` sin parámetros pregunta unidad, salida y contraseña (doble clic).
+- **En la app** (pestaña Documentos → «Analizar una unidad completa»): arrastra la unidad o **varias carpetas a la vez**; se añaden como carpetas seguidas. Generador del comando por lotes. El selector «Añadir carpeta…» sigue limitado por Chrome/Edge (no admite la raíz de una unidad ni carpetas de sistema) y ahora lo explica en castellano con alternativas.
+- Al seguir carpetas se omiten las de sistema (`$RECYCLE.BIN`, `Windows`, `Program Files`… en los dos primeros niveles).
